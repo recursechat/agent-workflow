@@ -20,8 +20,15 @@ if [ -z "$TTY" ]; then
   exit 0
 fi
 
-# Send OSC 777 desktop notification + bell to the Ghostty terminal
-printf '\033]777;notify;Claude Code;%s\007' "$MSG" > "$TTY"
-printf '\a' > "$TTY"
+# Send OSC 777 desktop notification + bell to the Ghostty terminal.
+# When running inside tmux, escape sequences must be wrapped in a DCS
+# passthrough envelope so tmux forwards them to the outer terminal.
+if [ -n "$TMUX" ]; then
+  printf '\033Ptmux;\033\033]777;notify;Claude Code;%s\007\033\\' "$MSG" > "$TTY"
+  printf '\033Ptmux;\033\a\033\\' > "$TTY"
+else
+  printf '\033]777;notify;Claude Code;%s\007' "$MSG" > "$TTY"
+  printf '\a' > "$TTY"
+fi
 
 exit 0

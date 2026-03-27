@@ -95,9 +95,16 @@ if [ -z "$TTY" ]; then
   exit 0
 fi
 
-# Send OSC 777 desktop notification + bell to the Ghostty terminal
-printf '\033]777;notify;Claude Code;%s\007' "$MSG" > "$TTY"
-printf '\a' > "$TTY"
+# Send OSC 777 desktop notification + bell to the Ghostty terminal.
+# When running inside tmux, escape sequences must be wrapped in a DCS
+# passthrough envelope so tmux forwards them to the outer terminal.
+if [ -n "$TMUX" ]; then
+  printf '\033Ptmux;\033\033]777;notify;Claude Code;%s\007\033\\' "$MSG" > "$TTY"
+  printf '\033Ptmux;\033\a\033\\' > "$TTY"
+else
+  printf '\033]777;notify;Claude Code;%s\007' "$MSG" > "$TTY"
+  printf '\a' > "$TTY"
+fi
 
 exit 0
 ```
@@ -175,6 +182,7 @@ If you only want notifications in a specific project, use `.claude/settings.loca
 
 ## Notes
 
+- **tmux support:** When running inside tmux, escape sequences are wrapped in a DCS passthrough envelope (`\033Ptmux;\033...\033\\`) so they reach the outer Ghostty terminal. This requires tmux 3.3+ with `set -g allow-passthrough on` (or `single`) in your tmux config.
 - Hooks are snapshotted at session startup. After editing settings, restart the Claude Code session.
 - The process tree walk is: hook subprocess -> Claude Code -> node -> shell (in Ghostty, has TTY).
 - Ghostty must have `desktop-notifications = true` (the default) for OSC 777 to work.
